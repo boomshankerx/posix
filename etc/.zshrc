@@ -135,6 +135,7 @@ precmd(){
 }
 
 # Custom .zshrc additions
+[[ -f ~/.zshrc_custom ]] || touch ~/.zshrc_custom
 source ~/.zshrc_custom
 # Load all custom configurations from ~/.zshrc.d
 mkdir -p ~/.zshrc.d
