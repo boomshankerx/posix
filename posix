@@ -96,8 +96,33 @@ cleanup() {
   exec zsh
 }
 
+# Generate and set the locale if $LANG names one that isn't installed
+# (bare containers often set LANG=en_US.UTF-8 without generating it)
+fix_locale() {
+  local want=${LANG:-en_US.UTF-8}
+  [[ $want == C* || $want == POSIX ]] && want=en_US.UTF-8
+
+  # locale -a lists names like "en_US.utf8"; compare lowercase without dashes
+  local norm=${want,,}; norm=${norm//-/}
+  has_locale() { locale -a 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr -d '-' | grep -qxF "$norm"; }
+  has_locale && return
+
+  echo "[+] Generating locale $want"
+  sudo apt-get -y -qq install locales
+  if [[ -f /etc/locale.gen ]]; then
+    sudo sed -i "s/^# *\($want UTF-8\)/\1/" /etc/locale.gen
+    grep -q "^$want UTF-8" /etc/locale.gen || echo "$want UTF-8" | sudo tee -a /etc/locale.gen >/dev/null
+  fi
+  sudo locale-gen
+  has_locale || sudo locale-gen "$want"  # Ubuntu generates by name
+  sudo update-locale LANG="$want"
+  export LANG="$want"
+}
+
 config() {
   echo -e "\n=== Installing config files ===\n"
+
+  fix_locale
 
   SRC=$(realpath etc)
 
