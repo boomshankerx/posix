@@ -1,6 +1,48 @@
 #!/usr/bin/env bash
+# Set up the Ansible control container:
+# installs Ansible, creates the SSH key pair, and clones the playbook repo.
+# Run as the user that will run Ansible (not root). Safe to run repeatedly.
+
+set -euo pipefail  # exit on error, unset variable, or failed pipe
+
+# Settings
+KEY=~/.ssh/ansible_ed25519
+REPO_URL=https://git.techg.ca/boomshankerx/ansible.git
+REPO_DIR=~/ansible
 
 echo -e "\n=== Installing Ansible ===\n"
 
-sudo apt update && sudo apt install ansible -y
-git clone https://git.techg.ca/boomshankerx/ansible.git
+# Install Ansible and the tools it relies on
+sudo apt update
+sudo apt install -y ansible git openssh-client
+
+# Create the key pair if it doesn't exist (prompts for a passphrase;
+# leave it empty only if playbooks will run unattended)
+install -d -m 700 ~/.ssh
+[[ -f "$KEY" ]] || ssh-keygen -t ed25519 -a 100 -f "$KEY" -C "ansible@$(hostname)"
+chmod 600 "$KEY"
+
+# Make SSH (and so Ansible) log in as 'ansible' with this key by default.
+# Set in ~/.ssh/config so it applies whatever ansible.cfg the repo uses.
+touch ~/.ssh/config && chmod 600 ~/.ssh/config
+grep -q '^# ansible-control$' ~/.ssh/config || cat >> ~/.ssh/config <<EOF
+# ansible-control
+Host *
+    User ansible
+    IdentityFile $KEY
+    IdentitiesOnly yes
+EOF
+
+# Clone the playbook repo, or update it if already cloned
+if [[ -d "$REPO_DIR/.git" ]]; then
+    git -C "$REPO_DIR" pull --ff-only
+else
+    git clone "$REPO_URL" "$REPO_DIR"
+fi
+
+# Summary: public key to copy into posix/ssh/ansible_ed25519.pub
+echo -e "\nDone. Ansible $(ansible --version | head -n1 | awk '{print $NF}' | tr -d ']')"
+echo -e "\nPublic key (copy to posix/ssh/ansible_ed25519.pub):"
+cat "$KEY.pub"
+echo -e "\nControl node IP (use for FROM in ansible.node):"
+hostname -I | awk '{print $1}'

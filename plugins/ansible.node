@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Prepare a Debian/Ubuntu host as an Ansible managed node:
+# creates the 'ansible' user, installs its SSH key,
+# and grants passwordless sudo. Safe to run repeatedly.
+
+set -euo pipefail  # exit on error, unset variable, or failed pipe
+
+# Settings
+NAME=ansible
+KEY_FILE="$(dirname "$(readlink -f "$0")")/../ssh/ansible_ed25519.pub"  # relative to this script
+FROM="192.168.11.205"   # optional: only accept the key from these IPs/CIDRs, e.g. "10.0.0.5"
+SUDOERS=/etc/sudoers.d/$NAME
+
+# Validate the public key before changing anything
+[[ -s "$KEY_FILE" ]] || { echo "Error: key missing or empty: $KEY_FILE" >&2; exit 1; }
+ssh-keygen -lf "$KEY_FILE" >/dev/null 2>&1 || { echo "Error: invalid public key: $KEY_FILE" >&2; exit 1; }
+
+# Build the authorized_keys line: restrictions + key
+KEY=$(head -n1 "$KEY_FILE")
+KEY_BODY=$(awk '{print $2}' <<<"$KEY")  # base64 part, identifies this key
+OPTS="no-port-forwarding,no-agent-forwarding,no-X11-forwarding"
+[[ -n "$FROM" ]] && OPTS="from=\"$FROM\",$OPTS"
+KEY_LINE="$OPTS $KEY"
+
+echo -e "\n=== Preparing Ansible node ===\n"
+
+# Install sudo on minimal images (must be run as root in that case)
+command -v sudo >/dev/null || { apt-get update && apt-get install -y sudo; }
+
+# Install Python, which Ansible needs on managed nodes to run modules
+command -v python3 >/dev/null || { sudo apt-get update && sudo apt-get install -y python3; }
+
+# Temp file for staging config; removed on exit
+TMP=$(mktemp)
+trap 'rm -f "$TMP"' EXIT
+
+# Copy $TMP to $1 (mode $2, root-owned) only if content differs; returns 0 if changed
+install_if_changed() {
+    sudo cmp -s "$TMP" "$1" && return 1
+    sudo install -m "$2" -o root -g root "$TMP" "$1"
+}
+
+# Create the user and lock its password (key login only)
+id "$NAME" &>/dev/null || sudo useradd -m -s /bin/bash "$NAME"
+sudo passwd -l "$NAME" >/dev/null
+
+# Install the SSH key: replace any old entry for this key, keep other keys
+HOME_DIR=$(getent passwd "$NAME" | cut -d: -f6)
+AUTH_KEYS="$HOME_DIR/.ssh/authorized_keys"
+sudo install -d -m 700 -o "$NAME" -g "$NAME" "$HOME_DIR/.ssh"
+sudo touch "$AUTH_KEYS"
+if ! sudo grep -qxF "$KEY_LINE" "$AUTH_KEYS"; then
+    { sudo grep -vF "$KEY_BODY" "$AUTH_KEYS" || true; echo "$KEY_LINE"; } > "$TMP"
+    sudo cp "$TMP" "$AUTH_KEYS"
+fi
+sudo chown "$NAME:$NAME" "$AUTH_KEYS"
+sudo chmod 600 "$AUTH_KEYS"
+
+# Grant passwordless sudo; syntax-check before installing
+echo "$NAME ALL=(ALL) NOPASSWD: ALL" > "$TMP"
+sudo visudo -cqf "$TMP"
+install_if_changed "$SUDOERS" 440 || true  # returns 1 when unchanged
+
+# Summary and host fingerprints to verify on first connect
+echo -e "\nDone. Test with: ssh $NAME@$(hostname -I | awk '{print $1}')"
+echo -e "\nHost key fingerprints (verify on first connect):"
+for f in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf "$f"; done
