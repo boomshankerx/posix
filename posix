@@ -301,6 +301,53 @@ plugins() {
   [[ -f "plugins/$1" ]] && "plugins/$1" "${@:2}"
 }
 
+# Enable/disable zsh snippets by symlinking zsh/*.zsh into ~/.zshrc.d
+zshrc() {
+  local src="$POSIX_HOME/zsh" dst="$HOME/.zshrc.d"
+  local action=${1:-list}
+  shift
+  mkdir -p "$dst"
+
+  case $action in
+    list)
+      local f name state
+      for f in "$src"/*.zsh; do
+        [[ -e $f ]] || continue
+        name=$(basename "$f" .zsh)
+        state="disabled"
+        [[ -L $dst/$name.zsh && $(readlink -f "$dst/$name.zsh") == "$(readlink -f "$f")" ]] && state="enabled"
+        printf "  %-20s %s\n" "$name" "$state"
+      done
+      ;;
+    enable|disable)
+      [[ $# -eq 0 ]] && { echo "Usage: posix zshrc $action <name>..." >&2; return 1; }
+      local name link
+      for name in "$@"; do
+        name=${name%.zsh}
+        link="$dst/$name.zsh"
+        if [[ $action == enable ]]; then
+          if [[ ! -f $src/$name.zsh ]]; then
+            echo "[-] No such snippet: $name" >&2
+            continue
+          fi
+          ln -sfn "$src/$name.zsh" "$link" && echo "[+] Enabled $name"
+        elif [[ -L $link ]]; then
+          rm "$link" && echo "[+] Disabled $name"
+        elif [[ -e $link ]]; then
+          echo "[-] $link is not a symlink; leaving it alone" >&2
+        else
+          echo "[*] $name is not enabled"
+        fi
+      done
+      echo "[*] Run 'exec zsh' to apply"
+      ;;
+    *)
+      echo "Usage: posix zshrc [list|enable|disable] [name...]" >&2
+      return 1
+      ;;
+  esac
+}
+
 # PROCESS ARGUMENTS
 usage() {
   cat <<EOF
@@ -319,6 +366,7 @@ net      : Install network tools
 root     : Install posix for root user
 update   : Update non-apt software
 vmware   : Install vmware tools
+zshrc    : [list|enable|disable] <name>... Manage zsh snippets in ~/.zshrc.d
 
 PLUGINS
 =======
@@ -340,5 +388,6 @@ case $1 in
   "root"     ) root ;;
   "vmware"   ) vmware ;;
   "update"   ) update ;;
+  "zshrc"    ) zshrc "${@:2}" ;;
   *          ) plugins "$@" ;;
 esac
