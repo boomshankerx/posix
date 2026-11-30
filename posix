@@ -7,6 +7,16 @@ cd "$POSIX_HOME" || exit
 lsb_release -sa 2>/dev/null
 . /etc/os-release
 
+# Ensure sudo is installed (minimal images may lack it; requires root to install)
+if ! command -v sudo >/dev/null; then
+  if [[ $EUID -ne 0 ]]; then
+    echo "Error: sudo is not installed. Run this script as root once to install it." >&2
+    exit 1
+  fi
+  echo -e "\n=== Installing sudo ===\n"
+  apt-get update && apt-get install -y sudo
+fi
+
 git pull --rebase
 
 # Configure
