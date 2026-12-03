@@ -276,14 +276,6 @@ update() {
     fi
   done
 
-  #Temporary fix for zsh-autocomplete
-  (
-  cd "$HOME/.oh-my-zsh/custom/plugins/zsh-autocomplete" 
-  git checkout main
-  git reset --hard
-  curl -fsSL https://github.com/marlonrichert/zsh-autocomplete/pull/903.patch | git apply -v -
-  )
-
   # Cleanup
   rm -fr $HOME/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting
 
