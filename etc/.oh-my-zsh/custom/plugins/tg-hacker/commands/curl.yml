@@ -1,0 +1,43 @@
+---
+tool: curl
+description: HTTP requests with curl
+notes: |
+  NAME
+      curl - transfer data to or from a URL
+
+  OPTIONS
+      -s    silent
+      -i    include response headers
+      -k    ignore TLS errors
+      -L    follow redirects
+      -X    method, e.g. -X PUT
+      -H    add header
+      -d    POST body
+      -F    multipart upload, e.g. -F 'file=@shell.php'
+      -u    basic auth, user:pass
+
+  EXAMPLES
+      curl -sik https://10.10.10.1/
+      curl -sik -d 'user=admin&pass=admin' http://10.10.10.1/login
+
+actions:
+  - title: get
+    command: "curl -sik http://{{rhost}}/"
+  - title: header
+    command: "curl -sik {{header}} http://{{rhost}}/"
+  - title: post
+    command: "curl -sik -d '{{data}}' http://{{rhost}}/{{path}}"
+  - title: post-json
+    command: "curl -sik -H 'Content-Type: application/json' -d '{{data}}' http://{{rhost}}/{{path}}"
+  - title: login
+    command: "curl -sik -c cookies.txt -d 'username={{un}}&password={{pw}}' http://{{rhost}}/login"
+  - title: login-json
+    command: "curl -sik -c cookies.txt -H 'Content-Type: application/json' -d '{\"username\":\"{{un}}\",\"password\":\"{{pw}}\"}' http://{{rhost}}/login"
+  - title: bearer
+    command: "curl -sik -H 'Authorization: Bearer {{token}}' http://{{rhost}}/{{path}}"
+  - title: download
+    command: "curl -OL http://{{lhost}}/{{file}}"
+  - title: upload
+    command: "curl -sik -F 'file=@{{file}}' http://{{rhost}}/upload"
+  - title: proxy
+    command: "curl -sik -x http://127.0.0.1:8080 http://{{rhost}}/"
