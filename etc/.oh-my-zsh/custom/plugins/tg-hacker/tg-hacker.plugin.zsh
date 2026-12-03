@@ -256,7 +256,7 @@ tools() {
 vpn() {
     local vpn_file header
 
-    find ~ -type f -name '*.ovpn' -exec mv {} ~/.ovpn 2>/dev/null \;
+    find ~ -type f -name '*.ovpn' -exec mv {} ~/w/.ovpn 2>/dev/null \;
 
     if [[ $# -eq 0 ]]; then
         if pgrep -x openvpn >/dev/null; then
