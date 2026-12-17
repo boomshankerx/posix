@@ -54,7 +54,7 @@ alias x="xclip -selection clipboard"
 
 # --- Docker Alias
 alias capa="docker run -it --rm -v \".:/samples:ro\" capa:latest"
-alias rustscan="docker run -it --rm --ulimit nofile=8192:8192 --name rustscan rustscan/rustscan:latest"
+alias rustscan="docker run -it --rm rustscan/rustscan:latest"
 alias jwt-tool='docker run -it --network "host" --rm -v "${PWD}:/tmp" -v "${HOME}/.jwt_tool:/root/.jwt_tool" ticarpi/jwt_tool'
 
 #
@@ -256,7 +256,7 @@ tools() {
 vpn() {
     local vpn_file header
 
-    find ~ -type f -name '*.ovpn' -exec mv {} ~/.ovpn 2>/dev/null \;
+    find ~ -type f -name '*.ovpn' -exec mv {} ~/w/.ovpn 2>/dev/null \;
 
     if [[ $# -eq 0 ]]; then
         if pgrep -x openvpn >/dev/null; then
@@ -459,7 +459,7 @@ nmap-script-all()     { sudo nmap -v -n -Pn -T4 -sC -sV -p-                     
 nmap-script()         { sudo nmap -v -n -Pn -T4 -sC -sV                           ${1:-$RHOST} -oN ${1:-$RHOST}-nmap-script.txt }
 nmap-script-vuln()    { sudo nmap -v -n -Pn -T4 -sV --script vuln                 ${1:-$RHOST} -oN ${1:-$RHOST}-nmap-script-vuln.txt }
 nmap-script-vulscan() { sudo nmap -v -n -Pn -T4 -sV --script vulscan/vulscan.nse  ${1:-$RHOST} -oN ${1:-$RHOST}-nmap-script-vulscan.txt }
-nmap-rust()           { rustscan --accessible -b 8192 -a ${1:-$RHOST} -- -n -Pn -sC -sV -T4 | tee rustscan-$RHOST.txt }
+nmap-rust()           { rustscan --accessible --ulimit 8500 -b 8500 -a ${1:-$RHOST} -- -n -Pn -sC -sV -T4 | tee rustscan-$RHOST.txt }
 
 nmap-ports(){
     HOST=${1:-"$RHOST"}

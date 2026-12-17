@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import shlex
 from subprocess import Popen, PIPE
 from dotenv import load_dotenv
 from pathlib import Path
@@ -43,7 +44,7 @@ def load_commands():
             commands[f"{tool}/{action['title']}"] = command
     return commands, notes
 
-def get_command():
+def get_command(query=""):
     fzf = FzfPrompt()
     lines = []
     for key, command in commands.items():
@@ -66,6 +67,8 @@ def get_command():
         "--preview=\"printf '%s\\n\\n%b' {2} {3}\" "
         "--preview-window=down,60%,wrap --prompt='Command> '"
     )
+    if query:
+        options += f" --query={shlex.quote(query)}"
     selection = fzf.prompt(lines, options)
     if not selection:
         return ""
@@ -227,8 +230,10 @@ def main(args):
     if args.template:
         template = args.template
     else:
-        if cmd == "":
-            cmd = get_command()
+        # No command, or one that doesn't match exactly: open the menu,
+        # primed with whatever was typed.
+        if cmd not in commands and cmd not in variables:
+            cmd = get_command(cmd)
         if cmd not in commands:
             # A flattened `<type>/<label>` selection copies that value.
             if cmd in variables:

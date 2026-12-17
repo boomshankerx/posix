@@ -6,38 +6,40 @@ notes: |
       curl - transfer data to or from a URL
 
   OPTIONS
-      -s    silent
-      -i    include response headers
-      -k    ignore TLS errors
-      -L    follow redirects
-      -X    method, e.g. -X PUT
-      -H    add header
-      -d    POST body
-      -F    multipart upload, e.g. -F 'file=@shell.php'
-      -u    basic auth, user:pass
+      -s      silent
+      -i      include response headers
+      -k      ignore TLS errors
+      -L      follow redirects
+      -X      method, e.g. -X PUT
+      -H      add header
+      -d      POST body
+      --json  POST JSON body, sets Content-Type/Accept
+      -F      multipart upload, e.g. -F 'file=@shell.php'
+      -u      basic auth, user:pass
 
   EXAMPLES
-      curl -sik https://10.10.10.1/
-      curl -sik -d 'user=admin&pass=admin' http://10.10.10.1/login
+      curl https://10.10.10.1/
+      curl -d 'user=admin&pass=admin' http://10.10.10.1/login
+      curl --json '{"user":"admin","pass":"admin"}' http://10.10.10.1/login
 
 actions:
   - title: get
-    command: "curl -sik http://{{rhost}}/"
+    command: "curl http://{{rhost}}{{ ':' ~ rport if rport }}/"
   - title: header
-    command: "curl -sik {{header}} http://{{rhost}}/"
+    command: "curl {{header}} http://{{rhost}}{{ ':' ~ rport if rport }}/"
   - title: post
-    command: "curl -sik -d '{{data}}' http://{{rhost}}/{{path}}"
+    command: "curl -d '{{data}}' http://{{rhost}}{{ ':' ~ rport if rport }}/{{path}}"
   - title: post-json
-    command: "curl -sik -H 'Content-Type: application/json' -d '{{data}}' http://{{rhost}}/{{path}}"
+    command: "curl --json '{{data}}' http://{{rhost}}{{ ':' ~ rport if rport }}/{{path}}"
   - title: login
-    command: "curl -sik -c cookies.txt -d 'username={{un}}&password={{pw}}' http://{{rhost}}/login"
+    command: "curl -c cookies.txt -d 'username={{un}}&password={{pw}}' http://{{rhost}}{{ ':' ~ rport if rport }}/login"
   - title: login-json
-    command: "curl -sik -c cookies.txt -H 'Content-Type: application/json' -d '{\"username\":\"{{un}}\",\"password\":\"{{pw}}\"}' http://{{rhost}}/login"
+    command: "curl -c cookies.txt --json '{\"username\":\"{{un}}\",\"password\":\"{{pw}}\"}' http://{{rhost}}{{ ':' ~ rport if rport }}/login"
   - title: bearer
-    command: "curl -sik -H 'Authorization: Bearer {{token}}' http://{{rhost}}/{{path}}"
+    command: "curl -H 'Authorization: Bearer {{token}}' http://{{rhost}}{{ ':' ~ rport if rport }}/{{path}}"
   - title: download
     command: "curl -OL http://{{lhost}}/{{file}}"
   - title: upload
-    command: "curl -sik -F 'file=@{{file}}' http://{{rhost}}/upload"
+    command: "curl -F 'file=@{{file}}' http://{{rhost}}{{ ':' ~ rport if rport }}/upload"
   - title: proxy
-    command: "curl -sik -x http://127.0.0.1:8080 http://{{rhost}}/"
+    command: "curl -x http://127.0.0.1:8080 http://{{rhost}}{{ ':' ~ rport if rport }}/"

@@ -1,0 +1,67 @@
+---
+tool: find
+description: Local recon and file searches with find
+notes: |
+  NAME
+      find - search for files in a directory hierarchy
+
+  SYNOPSIS
+      find [path] [expression]
+
+  DESCRIPTION
+      Walk a filesystem and match files by name, permission, owner,
+      or time. Used post-exploitation to enumerate a Linux host for
+      privesc vectors: SUID/SGID binaries, writable paths, secrets,
+      and misconfigured files. Errors are sent to /dev/null so output
+      stays readable when run as a low-privilege user.
+
+  OPTIONS
+      -perm       match permission bits (-u=s SUID, -g=s SGID, -4000)
+      -type f|d   restrict to files or directories
+      -name       match by name, e.g. -name '*.conf'
+      -user       files owned by a user
+      -group      files owned by a group
+      -writable   writable by the current user
+      -mmin -N    modified in the last N minutes
+      -size +N    larger than N (c/k/M/G)
+      -exec ... + run a command on the matches
+
+  EXAMPLES
+      find / -perm -4000 -type f 2>/dev/null
+      find / -writable -type d 2>/dev/null
+
+actions:
+  - title: suid
+    command: "find / -perm -4000 -type f 2>/dev/null"
+  - title: sgid
+    command: "find / -perm -2000 -type f 2>/dev/null"
+  - title: suid-sgid
+    command: "find / -type f \\( -perm -4000 -o -perm -2000 \\) -exec ls -la {} + 2>/dev/null"
+  - title: world-writable-files
+    command: "find / -type f -perm -0002 ! -path '/proc/*' 2>/dev/null"
+  - title: world-writable-dirs
+    command: "find / -type d -perm -0002 ! -path '/proc/*' 2>/dev/null"
+  - title: writable-by-me
+    command: "find / -writable -type f ! -path '/proc/*' ! -path '/sys/*' 2>/dev/null"
+  - title: owned-by
+    command: "find / -type f -user {{ user | default('root') }} 2>/dev/null"
+  - title: ssh-keys
+    command: "find / -type f \\( -name 'id_rsa*' -o -name 'id_ed25519*' -o -name 'id_dsa*' -o -name 'authorized_keys' -o -name 'known_hosts' \\) 2>/dev/null"
+  - title: txt-files
+    command: "find {{ path | default('/') }} -type f \\( -name '*.txt' -o -name '*.md' -o -name '*.log' -o -name '*.csv' \\) 2>/dev/null"
+  - title: config-files
+    command: "find / -type f \\( -name '*.conf' -o -name '*.config' -o -name '*.cnf' -o -name '*.ini' \\) 2>/dev/null"
+  - title: secrets
+    command: "find / -type f \\( -name '*.bak' -o -name '*.old' -o -name '*.save' -o -name '*password*' -o -name '*secret*' -o -name '*.pem' -o -name '*.key' \\) 2>/dev/null"
+  - title: env-files
+    command: "find / -type f \\( -name '.env' -o -name '*.env' -o -name '.netrc' -o -name '.git-credentials' \\) 2>/dev/null"
+  - title: db-files
+    command: "find / -type f \\( -name '*.db' -o -name '*.sqlite' -o -name '*.sqlite3' -o -name '*.sql' \\) 2>/dev/null"
+  - title: history-files
+    command: "find / -type f \\( -name '.bash_history' -o -name '.zsh_history' -o -name '.mysql_history' -o -name '.*_history' \\) 2>/dev/null"
+  - title: capabilities
+    command: "getcap -r / 2>/dev/null"
+  - title: recent
+    command: "find / -type f -mmin -{{ mins | default('60') }} ! -path '/proc/*' ! -path '/sys/*' 2>/dev/null"
+  - title: by-name
+    command: "find {{ path | default('/') }} -type f -name '{{name}}' 2>/dev/null"
